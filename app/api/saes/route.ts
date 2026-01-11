@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     const supabase = createAdminClient()
 
     const body = await request.json()
-    const { relato_tecnico, ordem_producao, linha_producao, produto, setor_id, operator_id } = body
+    const { relato_tecnico, ordem_producao, linha_producao_id, produto_id, setor_id, operator_id } = body
 
     if (!relato_tecnico) {
       return NextResponse.json({ error: "Relato técnico é obrigatório" }, { status: 400 })
@@ -57,15 +57,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Usuário não identificado. Faça login novamente." }, { status: 400 })
     }
 
-    const codigo = `SAE-${Date.now().toString(36).toUpperCase()}`
-
     const { data: sae, error: saeError } = await supabase
       .from("saes")
       .insert({
         relato_tecnico,
         ordem_producao: ordem_producao || null,
+        linha_producao_id: linha_producao_id || null,
+        produto_id: produto_id || null,
+        setor_id: setor_id || null,
         operator_id,
-        status: "aberta",
+        status: "aberto", // Status válido conforme constraint do banco
       })
       .select()
       .single()
@@ -74,6 +75,8 @@ export async function POST(request: Request) {
       console.error("[v0] Erro ao criar SAE:", saeError)
       return NextResponse.json({ error: saeError.message }, { status: 500 })
     }
+
+    const codigo = `SAE-${Date.now().toString(36).toUpperCase()}`
 
     return NextResponse.json({ ...sae, codigo })
   } catch (error) {

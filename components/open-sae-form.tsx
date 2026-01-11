@@ -173,8 +173,8 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
         body: JSON.stringify({
           relato_tecnico: relatoTecnico,
           ordem_producao: ordemProducao || null,
-          linha_producao: linhaProducao || null,
-          produto: produto || null,
+          linha_producao_id: linhaProducao || null, // Campo correto conforme schema
+          produto_id: produto || null, // Campo correto conforme schema
           setor_id: setor || null,
           operator_id: user.id,
         }),
