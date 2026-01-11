@@ -17,7 +17,7 @@ interface OpenSaeFormProps {
 }
 
 export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
-  const { profile } = useAuth()
+  const { user, profile } = useAuth()
   const [relatoTecnico, setRelatoTecnico] = useState("")
   const [ordemProducao, setOrdemProducao] = useState("")
   const [linhaProducao, setLinhaProducao] = useState("")
@@ -159,6 +159,11 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
       return
     }
 
+    if (!user?.id) {
+      showError("Sessão expirada", "Faça login novamente para abrir uma SAE")
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -171,6 +176,7 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
           linha_producao: linhaProducao || null,
           produto: produto || null,
           setor_id: setor || null,
+          operator_id: user.id,
         }),
       })
 

@@ -47,21 +47,24 @@ export async function POST(request: Request) {
     const supabase = createAdminClient()
 
     const body = await request.json()
-    const { relato_tecnico, ordem_producao, linha_producao, produto, setor_id, media } = body
+    const { relato_tecnico, ordem_producao, linha_producao, produto, setor_id, operator_id } = body
 
     if (!relato_tecnico) {
       return NextResponse.json({ error: "Relato técnico é obrigatório" }, { status: 400 })
     }
 
+    if (!operator_id) {
+      return NextResponse.json({ error: "Usuário não identificado. Faça login novamente." }, { status: 400 })
+    }
+
     const codigo = `SAE-${Date.now().toString(36).toUpperCase()}`
 
-    // Criar SAE (sem operator_id por enquanto, até implementar auth)
     const { data: sae, error: saeError } = await supabase
       .from("saes")
       .insert({
         relato_tecnico,
         ordem_producao: ordem_producao || null,
-        // Campos de texto temporários até vincular com tabelas
+        operator_id,
         status: "aberta",
       })
       .select()
