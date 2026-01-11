@@ -1,49 +1,60 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import type { Screen } from "@/app/page"
-import { ArrowLeft, Search, Filter, Clock, CheckCircle, AlertCircle, MoreVertical, Edit, Eye } from "lucide-react"
+import {
+  ArrowLeft,
+  Search,
+  Filter,
+  Clock,
+  CheckCircle,
+  AlertCircle,
+  MoreVertical,
+  Edit,
+  Eye,
+  Loader2,
+  FileX,
+} from "lucide-react"
 
 interface ManageSaesProps {
   onNavigate: (screen: Screen) => void
 }
 
-const mockSaes = [
-  {
-    id: "SAE-001",
-    produto: "Motor Elétrico 3CV",
-    linha: "Linha A",
-    setor: "Montagem",
-    status: "aberta",
-    data: "08/01/2026",
-    relato: "Ruído anormal no eixo do motor",
-    usuario: "João Silva",
-  },
-  {
-    id: "SAE-002",
-    produto: "Bomba Hidráulica",
-    linha: "Linha B",
-    setor: "Qualidade",
-    status: "em_andamento",
-    data: "07/01/2026",
-    relato: "Vazamento na vedação",
-    usuario: "Maria Santos",
-  },
-  {
-    id: "SAE-003",
-    produto: "Redutor Industrial",
-    linha: "Linha A",
-    setor: "Engenharia",
-    status: "fechada",
-    data: "05/01/2026",
-    relato: "Desalinhamento detectado",
-    usuario: "Pedro Costa",
-  },
-]
+interface SAE {
+  id: string
+  relato_tecnico: string
+  ordem_producao?: string
+  status: string
+  created_at: string
+  linha?: { id: string; name: string }
+  produto?: { id: string; name: string; sku?: string }
+  setor?: { id: string; name: string }
+  operator?: { id: string; first_name: string; last_name: string }
+}
 
 export function ManageSaes({ onNavigate }: ManageSaesProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [filterStatus, setFilterStatus] = useState<string>("todos")
+  const [saes, setSaes] = useState<SAE[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetchSaes()
+  }, [])
+
+  const fetchSaes = async () => {
+    try {
+      const response = await fetch("/api/saes")
+      if (response.ok) {
+        const data = await response.json()
+        setSaes(data)
+      }
+    } catch (error) {
+      console.error("[v0] Erro ao buscar SAEs:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -84,11 +95,15 @@ export function ManageSaes({ onNavigate }: ManageSaesProps) {
     }
   }
 
-  const filteredSaes = mockSaes.filter((sae) => {
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString("pt-BR")
+  }
+
+  const filteredSaes = saes.filter((sae) => {
     const matchesSearch =
-      sae.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sae.produto.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sae.relato.toLowerCase().includes(searchTerm.toLowerCase())
+      sae.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      sae.produto?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      sae.relato_tecnico?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesFilter = filterStatus === "todos" || sae.status === filterStatus
     return matchesSearch && matchesFilter
   })
@@ -147,54 +162,70 @@ export function ManageSaes({ onNavigate }: ManageSaesProps) {
       </div>
 
       {/* SAE List */}
-      <div className="space-y-3">
-        {filteredSaes.map((sae) => (
-          <div key={sae.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-            <div className="mb-3 flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-semibold text-[#60a5fa]">{sae.id}</span>
-                <span
-                  className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium ${getStatusColor(
-                    sae.status,
-                  )}`}
-                >
-                  {getStatusIcon(sae.status)}
-                  {getStatusLabel(sae.status)}
-                </span>
-              </div>
-              <button className="flex h-8 w-8 items-center justify-center rounded-lg text-[#94a3b8] transition-colors hover:bg-white/10">
-                <MoreVertical className="h-4 w-4" />
-              </button>
-            </div>
-            <h3 className="mb-1 font-semibold text-white">{sae.produto}</h3>
-            <p className="mb-3 text-sm text-[#94a3b8]">{sae.relato}</p>
-            <div className="mb-3 flex flex-wrap gap-2 text-xs text-[#64748b]">
-              <span className="rounded-full bg-white/5 px-2 py-1">{sae.linha}</span>
-              <span className="rounded-full bg-white/5 px-2 py-1">{sae.setor}</span>
-              <span className="rounded-full bg-white/5 px-2 py-1">{sae.usuario}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[#64748b]">{sae.data}</span>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => onNavigate("sae-detail")}
-                  className="flex items-center gap-1 rounded-lg bg-white/5 px-3 py-1.5 text-xs text-[#94a3b8] transition-colors hover:bg-white/10"
-                >
-                  <Eye className="h-3 w-3" />
-                  Ver
-                </button>
-                <button
-                  onClick={() => onNavigate("sae-detail")}
-                  className="flex items-center gap-1 rounded-lg bg-[#2563eb]/20 px-3 py-1.5 text-xs text-[#60a5fa] transition-colors hover:bg-[#2563eb]/30"
-                >
-                  <Edit className="h-3 w-3" />
-                  Editar
+      {loading ? (
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="h-8 w-8 animate-spin text-[#2563eb]" />
+        </div>
+      ) : filteredSaes.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <FileX className="mb-4 h-12 w-12 text-[#64748b]" />
+          <p className="text-[#94a3b8]">Nenhuma SAE encontrada</p>
+          <p className="text-sm text-[#64748b]">Ajuste os filtros ou aguarde novas aberturas</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredSaes.map((sae) => (
+            <div key={sae.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+              <div className="mb-3 flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-sm font-semibold text-[#60a5fa]">
+                    {sae.id.slice(0, 8).toUpperCase()}
+                  </span>
+                  <span
+                    className={`flex items-center gap-1 rounded-full border px-2 py-1 text-xs font-medium ${getStatusColor(
+                      sae.status,
+                    )}`}
+                  >
+                    {getStatusIcon(sae.status)}
+                    {getStatusLabel(sae.status)}
+                  </span>
+                </div>
+                <button className="flex h-8 w-8 items-center justify-center rounded-lg text-[#94a3b8] transition-colors hover:bg-white/10">
+                  <MoreVertical className="h-4 w-4" />
                 </button>
               </div>
+              <h3 className="mb-1 font-semibold text-white">{sae.produto?.name || "Produto não especificado"}</h3>
+              <p className="mb-3 text-sm text-[#94a3b8] line-clamp-2">{sae.relato_tecnico}</p>
+              <div className="mb-3 flex flex-wrap gap-2 text-xs text-[#64748b]">
+                {sae.linha?.name && <span className="rounded-full bg-white/5 px-2 py-1">{sae.linha.name}</span>}
+                {sae.setor?.name && <span className="rounded-full bg-white/5 px-2 py-1">{sae.setor.name}</span>}
+                {sae.ordem_producao && (
+                  <span className="rounded-full bg-white/5 px-2 py-1">OP: {sae.ordem_producao}</span>
+                )}
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-[#64748b]">{formatDate(sae.created_at)}</span>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onNavigate("sae-detail")}
+                    className="flex items-center gap-1 rounded-lg bg-white/5 px-3 py-1.5 text-xs text-[#94a3b8] transition-colors hover:bg-white/10"
+                  >
+                    <Eye className="h-3 w-3" />
+                    Ver
+                  </button>
+                  <button
+                    onClick={() => onNavigate("sae-detail")}
+                    className="flex items-center gap-1 rounded-lg bg-[#2563eb]/20 px-3 py-1.5 text-xs text-[#60a5fa] transition-colors hover:bg-[#2563eb]/30"
+                  >
+                    <Edit className="h-3 w-3" />
+                    Editar
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

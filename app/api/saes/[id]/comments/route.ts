@@ -1,19 +1,10 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { NextResponse } from "next/server"
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
-    }
-
+    const supabase = createAdminClient()
     const body = await request.json()
     const { comment } = body
 
@@ -25,13 +16,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .from("sae_comments")
       .insert({
         sae_id: id,
-        user_id: user.id,
         comment,
       })
-      .select(`
-        *,
-        user:profiles(id, first_name, last_name)
-      `)
+      .select()
       .single()
 
     if (error) {
