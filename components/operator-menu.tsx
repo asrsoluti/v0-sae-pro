@@ -1,32 +1,47 @@
 "use client"
 
 import type { Screen } from "@/app/page"
-import { ArrowLeft, Plus, Search, Grid3X3 } from "lucide-react"
+import { ArrowLeft, Plus, Search, Grid3X3, LogOut } from "lucide-react"
+import { useAuth } from "@/hooks/use-auth"
 
 interface OperatorMenuProps {
   onNavigate: (screen: Screen) => void
 }
 
 export function OperatorMenu({ onNavigate }: OperatorMenuProps) {
+  const { profile, signOut } = useAuth()
+
   return (
     <div className="min-h-screen px-4 py-6">
       {/* Header */}
-      <div className="mb-8 flex items-center gap-4">
-        <button
-          onClick={() => onNavigate("role-selection")}
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2563eb] text-white transition-colors hover:bg-[#1d4ed8]"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="flex items-center gap-3">
-          <Grid3X3 className="h-6 w-6 text-[#2563eb]" />
-          <div>
-            <h1 className="text-xl font-bold">
-              <span className="text-white">SAE</span> <span className="text-[#60a5fa]">PRO</span>
-            </h1>
-            <p className="text-xs text-[#94a3b8]">Operador de Fábrica</p>
+      <div className="mb-8 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => onNavigate("role-selection")}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2563eb] text-white transition-colors hover:bg-[#1d4ed8]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div className="flex items-center gap-3">
+            <Grid3X3 className="h-6 w-6 text-[#2563eb]" />
+            <div>
+              <h1 className="text-xl font-bold">
+                <span className="text-white">SAE</span> <span className="text-[#60a5fa]">PRO</span>
+              </h1>
+              <p className="text-xs text-[#94a3b8]">
+                {profile?.first_name ? `${profile.first_name} - Operador` : "Operador de Fábrica"}
+              </p>
+            </div>
           </div>
         </div>
+
+        <button
+          onClick={signOut}
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-red-500/20"
+          title="Sair"
+        >
+          <LogOut className="h-5 w-5" />
+        </button>
       </div>
 
       {/* Menu Options */}

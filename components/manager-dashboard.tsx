@@ -14,13 +14,20 @@ import {
   RotateCcw,
   Target,
   Grid3X3,
+  LogOut,
+  Users,
 } from "lucide-react"
+import { useAuth } from "@/hooks/use-auth"
 
 interface ManagerDashboardProps {
   onNavigate: (screen: Screen) => void
 }
 
 export function ManagerDashboard({ onNavigate }: ManagerDashboardProps) {
+  const { profile, signOut, hasRole } = useAuth()
+
+  const canManageUsers = hasRole("administrador", "gestor")
+
   return (
     <div className="min-h-screen px-4 py-6">
       {/* Header */}
@@ -38,13 +45,24 @@ export function ManagerDashboard({ onNavigate }: ManagerDashboardProps) {
               <h1 className="text-xl font-bold">
                 <span className="text-white">SAE</span> <span className="text-[#60a5fa]">PRO</span>
               </h1>
-              <p className="text-xs text-[#94a3b8]">Painel de Gestão</p>
+              <p className="text-xs text-[#94a3b8]">
+                {profile?.first_name} {profile?.last_name} - <span className="capitalize">{profile?.role}</span>
+              </p>
             </div>
           </div>
         </div>
-        <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20">
-          <Bell className="h-5 w-5" />
-        </button>
+        <div className="flex gap-2">
+          <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20">
+            <Bell className="h-5 w-5" />
+          </button>
+          <button
+            onClick={signOut}
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-red-500/20"
+            title="Sair"
+          >
+            <LogOut className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* KPI Cards */}
@@ -174,6 +192,19 @@ export function ManagerDashboard({ onNavigate }: ManagerDashboardProps) {
           <h4 className="font-semibold text-white">Linhas</h4>
           <p className="text-xs text-[#94a3b8]">Linhas de produção</p>
         </button>
+
+        {canManageUsers && (
+          <button
+            onClick={() => onNavigate("users")}
+            className="flex flex-col items-start rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:bg-white/10"
+          >
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#f59e0b]/20">
+              <Users className="h-6 w-6 text-[#f59e0b]" />
+            </div>
+            <h4 className="font-semibold text-white">Usuários</h4>
+            <p className="text-xs text-[#94a3b8]">Gerenciar usuários</p>
+          </button>
+        )}
       </div>
     </div>
   )

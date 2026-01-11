@@ -3,10 +3,11 @@
 import type React from "react"
 import { useState, useEffect } from "react"
 import type { Screen } from "@/app/page"
-import { ArrowLeft, Mic, MicOff, Camera, Zap, Upload, Sparkles, Loader2 } from "lucide-react"
+import { ArrowLeft, Mic, MicOff, Camera, Zap, Upload, Sparkles, Loader2, Grid3X3 } from "lucide-react"
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition"
 import { useCamera } from "@/hooks/use-camera"
 import { useNotification } from "@/hooks/use-notification"
+import { useAuth } from "@/hooks/use-auth"
 import { CameraModal } from "@/components/camera-modal"
 import { MediaGallery } from "@/components/media-gallery"
 import { NotificationToast } from "@/components/notification-toast"
@@ -16,6 +17,7 @@ interface OpenSaeFormProps {
 }
 
 export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
+  const { profile } = useAuth()
   const [relatoTecnico, setRelatoTecnico] = useState("")
   const [ordemProducao, setOrdemProducao] = useState("")
   const [linhaProducao, setLinhaProducao] = useState("")
@@ -220,9 +222,14 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-xl font-bold text-white">Abrir Nova SAE</h1>
-          <p className="text-xs text-[#94a3b8]">Registrar desvio de qualidade</p>
+        <div className="flex items-center gap-3">
+          <Grid3X3 className="h-6 w-6 text-[#2563eb]" />
+          <div>
+            <h1 className="text-xl font-bold text-white">Abrir Nova SAE</h1>
+            <p className="text-xs text-[#94a3b8]">
+              {profile?.first_name ? `${profile.first_name} - Operador` : "Registrar desvio de qualidade"}
+            </p>
+          </div>
         </div>
       </div>
 

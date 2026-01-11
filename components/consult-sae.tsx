@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import type { Screen } from "@/app/page"
-import { ArrowLeft, Search, Filter, Clock, CheckCircle, AlertCircle } from "lucide-react"
+import { ArrowLeft, Search, Filter, Clock, CheckCircle, AlertCircle, Grid3X3 } from "lucide-react"
+import { useAuth } from "@/hooks/use-auth"
 
 interface OpenSaeFormProps {
   onNavigate: (screen: Screen) => void
@@ -36,6 +37,7 @@ const mockSaes = [
 ]
 
 export function ConsultSae({ onNavigate }: OpenSaeFormProps) {
+  const { profile } = useAuth()
   const [searchTerm, setSearchTerm] = useState("")
 
   const getStatusColor = (status: string) => {
@@ -94,9 +96,14 @@ export function ConsultSae({ onNavigate }: OpenSaeFormProps) {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-xl font-bold text-white">Consultar SAE</h1>
-          <p className="text-xs text-[#94a3b8]">Pesquisar e visualizar registros</p>
+        <div className="flex items-center gap-3">
+          <Grid3X3 className="h-6 w-6 text-[#2563eb]" />
+          <div>
+            <h1 className="text-xl font-bold text-white">Consultar SAE</h1>
+            <p className="text-xs text-[#94a3b8]">
+              {profile?.first_name ? `${profile.first_name} - ${profile.role}` : "Pesquisar e visualizar registros"}
+            </p>
+          </div>
         </div>
       </div>
 

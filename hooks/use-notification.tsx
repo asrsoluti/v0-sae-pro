@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
+import { NotificationToast } from "@/components/notification-toast"
 
 interface Notification {
   id: string
@@ -25,6 +26,18 @@ export function useNotification() {
     setNotification(null)
   }, [])
 
+  const NotificationToastWrapper = () => {
+    if (!notification) return null
+    return (
+      <NotificationToast
+        type={notification.type}
+        title={notification.title}
+        message={notification.message}
+        onClose={hideNotification}
+      />
+    )
+  }
+
   return {
     notification,
     showNotification,
@@ -33,5 +46,6 @@ export function useNotification() {
     showError: (title: string, message?: string) => showNotification("error", title, message),
     showWarning: (title: string, message?: string) => showNotification("warning", title, message),
     showInfo: (title: string, message?: string) => showNotification("info", title, message),
+    NotificationToast: NotificationToastWrapper,
   }
 }

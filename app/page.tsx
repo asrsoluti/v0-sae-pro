@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useAuth } from "@/hooks/use-auth"
 import { RoleSelection } from "@/components/role-selection"
 import { OperatorMenu } from "@/components/operator-menu"
 import { OpenSaeForm } from "@/components/open-sae-form"
@@ -12,6 +14,7 @@ import { SectorsManagement } from "@/components/sectors-management"
 import { LinesManagement } from "@/components/lines-management"
 import { AnalyticsDashboard } from "@/components/analytics-dashboard"
 import { SaeDetail } from "@/components/sae-detail"
+import { UsersManagement } from "@/components/users-management"
 
 export type Screen =
   | "role-selection"
@@ -25,9 +28,30 @@ export type Screen =
   | "lines"
   | "analytics"
   | "sae-detail"
+  | "users"
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>("role-selection")
+  const { isAuthenticated, loading } = useAuth()
+  const router = useRouter()
+
+  useEffect(() => {
+    if (!loading && !isAuthenticated) {
+      router.push("/auth/login")
+    }
+  }, [isAuthenticated, loading, router])
+
+  if (loading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#0a1628] via-[#0d2847] to-[#0a1628]">
+        <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
+      </main>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return null
+  }
 
   const renderScreen = () => {
     switch (currentScreen) {
@@ -53,6 +77,8 @@ export default function Home() {
         return <AnalyticsDashboard onNavigate={setCurrentScreen} />
       case "sae-detail":
         return <SaeDetail onNavigate={setCurrentScreen} />
+      case "users":
+        return <UsersManagement onNavigate={setCurrentScreen} />
       default:
         return <RoleSelection onNavigate={setCurrentScreen} />
     }
