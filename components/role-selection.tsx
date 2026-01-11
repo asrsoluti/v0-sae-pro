@@ -13,6 +13,16 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
 
   const canAccessManagerDashboard = hasRole("administrador", "gestor", "supervisor")
 
+  const getRoleLabel = (role: string) => {
+    const labels: Record<string, string> = {
+      administrador: "Administrador",
+      gestor: "Gestor",
+      supervisor: "Supervisor",
+      operador: "Operador",
+    }
+    return labels[role] || role
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center">
@@ -24,7 +34,7 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
       {/* Logo */}
-      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#2563eb]">
+      <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#2563eb] shadow-lg shadow-blue-500/20">
         <Grid3X3 className="h-10 w-10 text-white" />
       </div>
 
@@ -34,26 +44,12 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
       </h1>
       <p className="mb-8 text-sm text-[#94a3b8]">Sistema de Ação de Engenharia</p>
 
-      {profile && (
-        <div className="mb-8 rounded-xl border border-blue-500/30 bg-blue-500/10 px-6 py-4 text-center">
-          <p className="text-lg text-white font-semibold">
-            {profile.first_name} {profile.last_name}
-          </p>
-          <p className="text-sm text-blue-300 capitalize mt-1">
-            {profile.role === "administrador" && "Administrador"}
-            {profile.role === "gestor" && "Gestor"}
-            {profile.role === "supervisor" && "Supervisor"}
-            {profile.role === "operador" && "Operador"}
-          </p>
-        </div>
-      )}
-
       {/* Role Cards */}
       <div className="flex w-full max-w-md flex-col gap-4">
         {/* Operador Fábrica - Todos podem acessar */}
         <button
           onClick={() => onNavigate("operator-menu")}
-          className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-all hover:bg-white/10"
+          className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-all hover:bg-white/10 hover:border-white/20"
         >
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#2563eb]">
             <Users className="h-6 w-6 text-white" />
@@ -75,7 +71,7 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
         {canAccessManagerDashboard ? (
           <button
             onClick={() => onNavigate("manager-dashboard")}
-            className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-all hover:bg-white/10"
+            className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-all hover:bg-white/10 hover:border-white/20"
           >
             <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#22c55e]">
               <ShieldCheck className="h-6 w-6 text-white" />
@@ -106,15 +102,26 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
         )}
       </div>
 
-      <div className="mt-8">
-        <button
-          onClick={signOut}
-          className="flex items-center gap-2 rounded-lg bg-red-500/20 px-4 py-2 text-sm text-red-300 transition-colors hover:bg-red-500/30"
-        >
-          <LogOut className="h-4 w-4" />
-          Sair
-        </button>
-      </div>
+      {profile && (
+        <div className="mt-8 flex w-full max-w-md items-center gap-3">
+          {/* Card do usuário */}
+          <div className="flex-1 rounded-xl border border-[#1e3a5f] bg-[#0d2847] px-4 py-3">
+            <p className="text-sm font-semibold text-white truncate">
+              {profile.first_name} {profile.last_name}
+            </p>
+            <p className="text-xs text-[#60a5fa]">{getRoleLabel(profile.role)}</p>
+          </div>
+
+          {/* Botão sair */}
+          <button
+            onClick={signOut}
+            className="flex items-center gap-2 rounded-xl border border-[#1e3a5f] bg-[#0d2847] px-4 py-3 text-sm text-[#94a3b8] transition-all hover:bg-[#1e3a5f] hover:text-white"
+          >
+            <LogOut className="h-4 w-4" />
+            Sair
+          </button>
+        </div>
+      )}
     </div>
   )
 }

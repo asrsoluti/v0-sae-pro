@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useMemo, useCallback } from "react"
 
 export type UserRole = "operador" | "supervisor" | "gestor" | "administrador"
 
@@ -20,22 +20,43 @@ export function useAuth() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
-  const supabase = createClient()
+
+  const supabase = useMemo(() => createClient(), [])
 
   useEffect(() => {
+    let isMounted = true
+
     const checkUser = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession()
 
-      if (user) {
-        setUser(user)
-        // Buscar perfil do usuário
-        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", user.id).single()
+        if (!isMounted) return
 
-        setProfile(profileData)
+        if (session?.user) {
+          setUser(session.user)
+          // Buscar perfil do usuário
+          const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+
+          if (isMounted) {
+            setProfile(profileData)
+          }
+        } else {
+          setUser(null)
+          setProfile(null)
+        }
+      } catch (error) {
+        console.error("Erro ao verificar autenticação:", error)
+        if (isMounted) {
+          setUser(null)
+          setProfile(null)
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false)
+        }
       }
-      setLoading(false)
     }
 
     checkUser()
@@ -43,29 +64,43 @@ export function useAuth() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user) {
+      if (!isMounted) return
+
+      if (event === "SIGNED_IN" && session?.user) {
         setUser(session.user)
         const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
-        setProfile(profileData)
-      } else {
+        if (isMounted) {
+          setProfile(profileData)
+        }
+      } else if (event === "SIGNED_OUT") {
         setUser(null)
         setProfile(null)
       }
     })
 
-    return () => subscription.unsubscribe()
-  }, [])
+    return () => {
+      isMounted = false
+      subscription.unsubscribe()
+    }
+  }, [supabase])
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
+    setLoading(true)
     await supabase.auth.signOut()
     localStorage.removeItem("sae_last_user")
+    setUser(null)
+    setProfile(null)
+    setLoading(false)
     router.push("/auth/login")
-  }
+  }, [supabase, router])
 
-  const hasRole = (...roles: UserRole[]) => {
-    if (!profile) return false
-    return roles.includes(profile.role)
-  }
+  const hasRole = useCallback(
+    (...roles: UserRole[]) => {
+      if (!profile) return false
+      return roles.includes(profile.role)
+    },
+    [profile],
+  )
 
   return {
     user,

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/hooks/use-auth"
+import { SplashScreen } from "@/components/splash-screen"
 import { RoleSelection } from "@/components/role-selection"
 import { OperatorMenu } from "@/components/operator-menu"
 import { OpenSaeForm } from "@/components/open-sae-form"
@@ -32,25 +33,32 @@ export type Screen =
 
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>("role-selection")
+  const [showSplash, setShowSplash] = useState(true)
   const { isAuthenticated, loading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!loading && !isAuthenticated) {
-      router.push("/auth/login")
+    if (!loading) {
+      // Aguarda um momento para o splash aparecer, depois verifica autenticação
+      const timer = setTimeout(() => {
+        if (!isAuthenticated) {
+          router.replace("/auth/login")
+        } else {
+          setShowSplash(false)
+        }
+      }, 1500) // Mostra splash por 1.5s
+
+      return () => clearTimeout(timer)
     }
   }, [isAuthenticated, loading, router])
 
-  if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-gradient-to-b from-[#0a1628] via-[#0d2847] to-[#0a1628]">
-        <div className="h-12 w-12 animate-spin rounded-full border-4 border-blue-500 border-t-transparent" />
-      </main>
-    )
+  if (loading || showSplash) {
+    return <SplashScreen message={loading ? "Verificando credenciais..." : "Acessando Sistema..."} />
   }
 
+  // Se não está autenticado, não renderiza nada (será redirecionado)
   if (!isAuthenticated) {
-    return null
+    return <SplashScreen message="Redirecionando para login..." />
   }
 
   const renderScreen = () => {
