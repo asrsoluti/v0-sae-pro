@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/hooks/use-auth"
 import { SplashScreen } from "@/components/splash-screen"
@@ -31,29 +31,53 @@ export type Screen =
   | "sae-detail"
   | "users"
 
+const AUTH_TIMEOUT_MS = 5000
+
 export default function Home() {
   const [currentScreen, setCurrentScreen] = useState<Screen>("role-selection")
   const [showSplash, setShowSplash] = useState(true)
+  const [splashMessage, setSplashMessage] = useState("Verificando credenciais...")
   const { isAuthenticated, loading } = useAuth()
   const router = useRouter()
+  const hasRedirected = useRef(false)
 
   useEffect(() => {
-    if (!loading) {
-      // Aguarda um momento para o splash aparecer, depois verifica autenticação
-      const timer = setTimeout(() => {
-        if (!isAuthenticated) {
+    const timeoutTimer = setTimeout(() => {
+      if (loading && !hasRedirected.current) {
+        hasRedirected.current = true
+        setSplashMessage("Tempo esgotado. Redirecionando...")
+        setTimeout(() => {
           router.replace("/auth/login")
-        } else {
-          setShowSplash(false)
-        }
-      }, 1500) // Mostra splash por 1.5s
+        }, 500)
+      }
+    }, AUTH_TIMEOUT_MS)
 
-      return () => clearTimeout(timer)
+    return () => clearTimeout(timeoutTimer)
+  }, [loading, router])
+
+  useEffect(() => {
+    if (!loading && !hasRedirected.current) {
+      if (!isAuthenticated) {
+        // Não está logado - redireciona para login
+        hasRedirected.current = true
+        setSplashMessage("Redirecionando para login...")
+        const timer = setTimeout(() => {
+          router.replace("/auth/login")
+        }, 800)
+        return () => clearTimeout(timer)
+      } else {
+        // Está logado - mostra splash de "Acessando" e depois libera
+        setSplashMessage("Acessando Sistema...")
+        const timer = setTimeout(() => {
+          setShowSplash(false)
+        }, 1000)
+        return () => clearTimeout(timer)
+      }
     }
   }, [isAuthenticated, loading, router])
 
   if (loading || showSplash) {
-    return <SplashScreen message={loading ? "Verificando credenciais..." : "Acessando Sistema..."} />
+    return <SplashScreen message={splashMessage} />
   }
 
   // Se não está autenticado, não renderiza nada (será redirecionado)

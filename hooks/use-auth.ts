@@ -25,6 +25,11 @@ export function useAuth() {
 
   useEffect(() => {
     let isMounted = true
+    const loadingTimeout = setTimeout(() => {
+      if (isMounted && loading) {
+        setLoading(false)
+      }
+    }, 4000)
 
     const checkUser = async () => {
       try {
@@ -37,10 +42,13 @@ export function useAuth() {
         if (session?.user) {
           setUser(session.user)
           // Buscar perfil do usuário
-          const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
-
-          if (isMounted) {
-            setProfile(profileData)
+          try {
+            const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+            if (isMounted) {
+              setProfile(profileData)
+            }
+          } catch (profileError) {
+            console.error("Erro ao buscar perfil:", profileError)
           }
         } else {
           setUser(null)
@@ -54,6 +62,7 @@ export function useAuth() {
         }
       } finally {
         if (isMounted) {
+          clearTimeout(loadingTimeout)
           setLoading(false)
         }
       }
@@ -68,9 +77,13 @@ export function useAuth() {
 
       if (event === "SIGNED_IN" && session?.user) {
         setUser(session.user)
-        const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
-        if (isMounted) {
-          setProfile(profileData)
+        try {
+          const { data: profileData } = await supabase.from("profiles").select("*").eq("id", session.user.id).single()
+          if (isMounted) {
+            setProfile(profileData)
+          }
+        } catch (error) {
+          console.error("Erro ao buscar perfil no auth change:", error)
         }
       } else if (event === "SIGNED_OUT") {
         setUser(null)
@@ -80,6 +93,7 @@ export function useAuth() {
 
     return () => {
       isMounted = false
+      clearTimeout(loadingTimeout)
       subscription.unsubscribe()
     }
   }, [supabase])
