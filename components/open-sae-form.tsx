@@ -24,6 +24,7 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
   const [inputMode, setInputMode] = useState<"lista" | "texto">("lista")
   const [isExtracting, setIsExtracting] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitSuccess, setSubmitSuccess] = useState(false)
 
   const { notification, showSuccess, showError, showWarning, hideNotification } = useNotification()
 
@@ -58,6 +59,12 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
       setRelatoTecnico(transcript)
     }
   }, [transcript])
+
+  useEffect(() => {
+    if (submitSuccess && !notification) {
+      onNavigate("operator-menu")
+    }
+  }, [submitSuccess, notification, onNavigate])
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
@@ -162,25 +169,31 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
           linha_producao: linhaProducao || null,
           produto: produto || null,
           setor_id: setor || null,
-          status: "aberta",
         }),
       })
 
-      if (!response.ok) {
-        throw new Error("Erro ao criar SAE")
+      const contentType = response.headers.get("content-type")
+      if (!contentType || !contentType.includes("application/json")) {
+        const textResponse = await response.text()
+        console.error("[v0] Resposta não é JSON:", textResponse)
+        throw new Error("Erro no servidor. Tente novamente.")
       }
 
       const data = await response.json()
 
-      showSuccess("SAE criada com sucesso!", `Código: ${data.codigo}. Os campos podem ser completados pelo Gestor.`)
+      if (!response.ok) {
+        throw new Error(data.error || "Erro ao criar SAE")
+      }
 
-      // Aguardar 2s para o usuário ver a notificação antes de navegar
-      setTimeout(() => {
-        onNavigate("operator-menu")
-      }, 2000)
+      showSuccess(
+        "SAE criada com sucesso!",
+        `Código: ${data.codigo || data.id?.slice(0, 8).toUpperCase()}. Os campos podem ser completados pelo Gestor.`,
+      )
+
+      setSubmitSuccess(true)
     } catch (err) {
       console.error("[v0] Erro ao criar SAE:", err)
-      showError("Erro ao criar SAE", "Tente novamente ou contate o suporte")
+      showError("Erro ao criar SAE", err instanceof Error ? err.message : "Tente novamente ou contate o suporte")
     } finally {
       setIsSubmitting(false)
     }

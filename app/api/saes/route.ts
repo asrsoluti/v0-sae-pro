@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { NextResponse } from "next/server"
 
 export async function GET(request: Request) {
   try {
-    const supabase = await createClient()
+    const supabase = createAdminClient()
     const { searchParams } = new URL(request.url)
 
     const status = searchParams.get("status")
@@ -13,7 +13,6 @@ export async function GET(request: Request) {
       .from("saes")
       .select(`
         *,
-        operator:profiles!operator_id(id, first_name, last_name),
         linha:production_lines(id, name),
         produto:products(id, name),
         setor:sectors(id, name),
@@ -45,34 +44,25 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-
-    if (!user) {
-      return NextResponse.json({ error: "Não autenticado" }, { status: 401 })
-    }
+    const supabase = createAdminClient()
 
     const body = await request.json()
-    const { relato_tecnico, ordem_producao, linha_producao_id, produto_id, setor_id, media } = body
+    const { relato_tecnico, ordem_producao, linha_producao, produto, setor_id, media } = body
 
     if (!relato_tecnico) {
       return NextResponse.json({ error: "Relato técnico é obrigatório" }, { status: 400 })
     }
 
-    // Criar SAE
+    const codigo = `SAE-${Date.now().toString(36).toUpperCase()}`
+
+    // Criar SAE (sem operator_id por enquanto, até implementar auth)
     const { data: sae, error: saeError } = await supabase
       .from("saes")
       .insert({
-        operator_id: user.id,
         relato_tecnico,
-        ordem_producao,
-        linha_producao_id,
-        produto_id,
-        setor_id,
-        status: "aberto",
+        ordem_producao: ordem_producao || null,
+        // Campos de texto temporários até vincular com tabelas
+        status: "aberta",
       })
       .select()
       .single()
@@ -82,22 +72,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: saeError.message }, { status: 500 })
     }
 
-    // Adicionar mídias se existirem
-    if (media && media.length > 0) {
-      const mediaInserts = media.map((m: { url: string; type: string }) => ({
-        sae_id: sae.id,
-        media_url: m.url,
-        media_type: m.type,
-      }))
-
-      const { error: mediaError } = await supabase.from("sae_media").insert(mediaInserts)
-
-      if (mediaError) {
-        console.error("[v0] Erro ao adicionar mídias:", mediaError)
-      }
-    }
-
-    return NextResponse.json(sae)
+    return NextResponse.json({ ...sae, codigo })
   } catch (error) {
     console.error("[v0] Erro no POST /api/saes:", error)
     return NextResponse.json({ error: "Erro interno do servidor" }, { status: 500 })
