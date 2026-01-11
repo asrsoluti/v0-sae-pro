@@ -16,6 +16,7 @@ import { LinesManagement } from "@/components/lines-management"
 import { AnalyticsDashboard } from "@/components/analytics-dashboard"
 import { SaeDetail } from "@/components/sae-detail"
 import { UsersManagement } from "@/components/users-management"
+import { SaeEditForm } from "@/components/sae-edit-form"
 
 export type Screen =
   | "role-selection"
@@ -30,16 +31,26 @@ export type Screen =
   | "analytics"
   | "sae-detail"
   | "users"
+  | "edit-sae" // Adicionada nova tela de edição de SAE
+
+export interface AppState {
+  screen: Screen
+  saeId?: string
+}
 
 const AUTH_TIMEOUT_MS = 5000
 
 export default function Home() {
-  const [currentScreen, setCurrentScreen] = useState<Screen>("role-selection")
+  const [appState, setAppState] = useState<AppState>({ screen: "role-selection" })
   const [showSplash, setShowSplash] = useState(true)
   const [splashMessage, setSplashMessage] = useState("Verificando credenciais...")
   const { isAuthenticated, loading } = useAuth()
   const router = useRouter()
   const hasRedirected = useRef(false)
+
+  const handleNavigate = (screen: Screen, data?: { saeId?: string }) => {
+    setAppState({ screen, ...data })
+  }
 
   useEffect(() => {
     const timeoutTimer = setTimeout(() => {
@@ -58,7 +69,6 @@ export default function Home() {
   useEffect(() => {
     if (!loading && !hasRedirected.current) {
       if (!isAuthenticated) {
-        // Não está logado - redireciona para login
         hasRedirected.current = true
         setSplashMessage("Redirecionando para login...")
         const timer = setTimeout(() => {
@@ -66,7 +76,6 @@ export default function Home() {
         }, 800)
         return () => clearTimeout(timer)
       } else {
-        // Está logado - mostra splash de "Acessando" e depois libera
         setSplashMessage("Acessando Sistema...")
         const timer = setTimeout(() => {
           setShowSplash(false)
@@ -80,39 +89,44 @@ export default function Home() {
     return <SplashScreen message={splashMessage} />
   }
 
-  // Se não está autenticado, não renderiza nada (será redirecionado)
   if (!isAuthenticated) {
     return <SplashScreen message="Redirecionando para login..." />
   }
 
   const renderScreen = () => {
-    switch (currentScreen) {
+    switch (appState.screen) {
       case "role-selection":
-        return <RoleSelection onNavigate={setCurrentScreen} />
+        return <RoleSelection onNavigate={(screen) => handleNavigate(screen)} />
       case "operator-menu":
-        return <OperatorMenu onNavigate={setCurrentScreen} />
+        return <OperatorMenu onNavigate={(screen) => handleNavigate(screen)} />
       case "open-sae":
-        return <OpenSaeForm onNavigate={setCurrentScreen} />
+        return <OpenSaeForm onNavigate={(screen) => handleNavigate(screen)} />
       case "consult-sae":
-        return <ConsultSae onNavigate={setCurrentScreen} />
+        return <ConsultSae onNavigate={(screen) => handleNavigate(screen)} />
       case "manager-dashboard":
-        return <ManagerDashboard onNavigate={setCurrentScreen} />
+        return <ManagerDashboard onNavigate={(screen) => handleNavigate(screen)} />
       case "manage-saes":
-        return <ManageSaes onNavigate={setCurrentScreen} />
+        return <ManageSaes onNavigate={handleNavigate} />
       case "products":
-        return <ProductsManagement onNavigate={setCurrentScreen} />
+        return <ProductsManagement onNavigate={(screen) => handleNavigate(screen)} />
       case "sectors":
-        return <SectorsManagement onNavigate={setCurrentScreen} />
+        return <SectorsManagement onNavigate={(screen) => handleNavigate(screen)} />
       case "lines":
-        return <LinesManagement onNavigate={setCurrentScreen} />
+        return <LinesManagement onNavigate={(screen) => handleNavigate(screen)} />
       case "analytics":
-        return <AnalyticsDashboard onNavigate={setCurrentScreen} />
+        return <AnalyticsDashboard onNavigate={(screen) => handleNavigate(screen)} />
       case "sae-detail":
-        return <SaeDetail onNavigate={setCurrentScreen} />
+        return <SaeDetail onNavigate={(screen) => handleNavigate(screen)} />
       case "users":
-        return <UsersManagement onNavigate={setCurrentScreen} />
+        return <UsersManagement onNavigate={(screen) => handleNavigate(screen)} />
+      case "edit-sae":
+        return appState.saeId ? (
+          <SaeEditForm saeId={appState.saeId} onNavigate={(screen) => handleNavigate(screen)} />
+        ) : (
+          <RoleSelection onNavigate={(screen) => handleNavigate(screen)} />
+        )
       default:
-        return <RoleSelection onNavigate={setCurrentScreen} />
+        return <RoleSelection onNavigate={(screen) => handleNavigate(screen)} />
     }
   }
 

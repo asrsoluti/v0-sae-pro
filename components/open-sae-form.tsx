@@ -173,9 +173,9 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
         body: JSON.stringify({
           relato_tecnico: relatoTecnico,
           ordem_producao: ordemProducao || null,
-          linha_producao_id: linhaProducao || null, // Campo correto conforme schema
-          produto_id: produto || null, // Campo correto conforme schema
-          setor_id: setor || null,
+          linha_producao: linhaProducao || null, // Texto livre
+          produto: produto || null, // Texto livre
+          setor: setor || null, // Texto livre
           operator_id: user.id,
         }),
       })
@@ -381,15 +381,16 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
 
         {/* Linha de Produção */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-1 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">Linha de Produção</h3>
             <span className="text-xs text-[#64748b]">opcional</span>
           </div>
+          <p className="mb-3 text-xs text-[#64748b]">Digite o nome da linha ou posto de trabalho</p>
           <input
             type="text"
             value={linhaProducao}
             onChange={(e) => setLinhaProducao(e.target.value)}
-            placeholder="Linha ou Posto..."
+            placeholder="Ex: Linha 1, Montagem A, Posto 5..."
             className={`w-full rounded-xl border px-4 py-3 text-sm text-white placeholder:text-[#64748b] focus:border-[#2563eb] focus:outline-none transition-colors ${
               linhaProducao ? "border-[#22c55e]/30 bg-[#22c55e]/5" : "border-white/10 bg-white/5"
             }`}
@@ -398,35 +399,16 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
 
         {/* Produto / SKU */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-1 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">Produto / SKU</h3>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-[#64748b]">opcional</span>
-              <div className="flex gap-1 rounded-lg bg-white/10 p-1">
-                <button
-                  onClick={() => setInputMode("lista")}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                    inputMode === "lista" ? "bg-[#2563eb] text-white" : "text-[#94a3b8] hover:text-white"
-                  }`}
-                >
-                  Lista
-                </button>
-                <button
-                  onClick={() => setInputMode("texto")}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-                    inputMode === "texto" ? "bg-[#2563eb] text-white" : "text-[#94a3b8] hover:text-white"
-                  }`}
-                >
-                  Texto
-                </button>
-              </div>
-            </div>
+            <span className="text-xs text-[#64748b]">opcional</span>
           </div>
+          <p className="mb-3 text-xs text-[#64748b]">Digite o nome do produto, modelo ou código SKU</p>
           <input
             type="text"
             value={produto}
             onChange={(e) => setProduto(e.target.value)}
-            placeholder="Pesquisar material..."
+            placeholder="Ex: CAMA 222, Motor XYZ, SKU-12345..."
             className={`w-full rounded-xl border px-4 py-3 text-sm text-white placeholder:text-[#64748b] focus:border-[#2563eb] focus:outline-none transition-colors ${
               produto ? "border-[#22c55e]/30 bg-[#22c55e]/5" : "border-white/10 bg-white/5"
             }`}
@@ -435,33 +417,20 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
 
         {/* Setor Responsável */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="mb-1 flex items-center justify-between">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">Setor Responsável</h3>
             <span className="text-xs text-[#64748b]">opcional</span>
           </div>
-          <select
+          <p className="mb-3 text-xs text-[#64748b]">Digite o nome do setor responsável</p>
+          <input
+            type="text"
             value={setor}
             onChange={(e) => setSetor(e.target.value)}
-            className={`w-full appearance-none rounded-xl border px-4 py-3 text-sm text-white focus:border-[#2563eb] focus:outline-none transition-colors ${
+            placeholder="Ex: Montagem, Qualidade, Produção..."
+            className={`w-full rounded-xl border px-4 py-3 text-sm text-white placeholder:text-[#64748b] focus:border-[#2563eb] focus:outline-none transition-colors ${
               setor ? "border-[#22c55e]/30 bg-[#22c55e]/5" : "border-white/10 bg-white/5"
             }`}
-          >
-            <option value="" className="bg-[#0d2847]">
-              Selecione o setor...
-            </option>
-            <option value="montagem" className="bg-[#0d2847]">
-              Montagem
-            </option>
-            <option value="qualidade" className="bg-[#0d2847]">
-              Qualidade
-            </option>
-            <option value="engenharia" className="bg-[#0d2847]">
-              Engenharia
-            </option>
-            <option value="producao" className="bg-[#0d2847]">
-              Produção
-            </option>
-          </select>
+          />
         </div>
 
         {/* Submit Button */}

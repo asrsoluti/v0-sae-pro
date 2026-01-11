@@ -13,9 +13,7 @@ export async function GET(request: Request) {
       .from("saes")
       .select(`
         *,
-        linha:production_lines(id, name),
-        produto:products(id, name),
-        setor:sectors(id, name),
+        operator:profiles!operator_id(first_name, last_name, role),
         media:sae_media(id, media_url, media_type)
       `)
       .order("created_at", { ascending: false })
@@ -47,7 +45,7 @@ export async function POST(request: Request) {
     const supabase = createAdminClient()
 
     const body = await request.json()
-    const { relato_tecnico, ordem_producao, linha_producao_id, produto_id, setor_id, operator_id } = body
+    const { relato_tecnico, ordem_producao, linha_producao, produto, setor, operator_id } = body
 
     if (!relato_tecnico) {
       return NextResponse.json({ error: "Relato técnico é obrigatório" }, { status: 400 })
@@ -62,17 +60,17 @@ export async function POST(request: Request) {
       .insert({
         relato_tecnico,
         ordem_producao: ordem_producao || null,
-        linha_producao_id: linha_producao_id || null,
-        produto_id: produto_id || null,
-        setor_id: setor_id || null,
+        linha_producao: linha_producao || null, // Texto livre
+        produto: produto || null, // Texto livre
+        setor: setor || null, // Texto livre
         operator_id,
-        status: "aberto", // Status válido conforme constraint do banco
+        status: "aberto",
       })
       .select()
       .single()
 
     if (saeError) {
-      console.error("[v0] Erro ao criar SAE:", saeError)
+      console.error("[v0] Erro ao criar SAE:", saeError.message)
       return NextResponse.json({ error: saeError.message }, { status: 500 })
     }
 

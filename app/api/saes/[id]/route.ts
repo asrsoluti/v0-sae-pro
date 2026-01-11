@@ -11,9 +11,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       .select(`
         *,
         operator:profiles!operator_id(id, first_name, last_name, role),
-        linha:production_lines(id, name),
-        produto:products(id, name, sku),
-        setor:sectors(id, name),
         media:sae_media(id, media_url, media_type),
         comments:sae_comments(
           id,
