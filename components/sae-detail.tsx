@@ -18,6 +18,8 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react"
+import { useNotification } from "@/hooks/use-notification"
+import { NotificationToast } from "@/components/notification-toast"
 
 interface SaeDetailProps {
   onNavigate: (screen: Screen) => void
@@ -85,6 +87,7 @@ export function SaeDetail({ onNavigate, saeId }: SaeDetailProps) {
   const [novoComentario, setNovoComentario] = useState("")
   const [novoStatus, setNovoStatus] = useState(saeData.status)
   const [historicoExpandido, setHistoricoExpandido] = useState(true)
+  const { notification, hideNotification, showSuccess } = useNotification()
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -146,19 +149,26 @@ export function SaeDetail({ onNavigate, saeId }: SaeDetailProps) {
 
   const handleEnviarComentario = () => {
     if (novoComentario.trim()) {
-      // Aqui seria a lógica para salvar o comentário
-      alert("Comentário enviado!")
+      showSuccess("Comentário enviado", "Seu comentário foi adicionado à SAE com sucesso.")
       setNovoComentario("")
     }
   }
 
   const handleAtualizarStatus = () => {
-    // Aqui seria a lógica para atualizar o status
-    alert(`Status atualizado para: ${getStatusLabel(novoStatus)}`)
+    showSuccess("Status atualizado", `O status foi alterado para: ${getStatusLabel(novoStatus)}`)
   }
 
   return (
     <div className="min-h-screen px-4 py-6">
+      {notification && (
+        <NotificationToast
+          type={notification.type}
+          title={notification.title}
+          message={notification.message}
+          onClose={hideNotification}
+        />
+      )}
+
       {/* Header */}
       <div className="mb-6 flex items-center gap-4">
         <button

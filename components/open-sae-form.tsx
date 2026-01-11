@@ -1,24 +1,18 @@
 "use client"
 
 import type React from "react"
-
 import { useState, useEffect } from "react"
 import type { Screen } from "@/app/page"
 import { ArrowLeft, Mic, MicOff, Camera, Zap, Upload, Sparkles, Loader2 } from "lucide-react"
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition"
 import { useCamera } from "@/hooks/use-camera"
+import { useNotification } from "@/hooks/use-notification"
 import { CameraModal } from "@/components/camera-modal"
 import { MediaGallery } from "@/components/media-gallery"
+import { NotificationToast } from "@/components/notification-toast"
 
 interface OpenSaeFormProps {
   onNavigate: (screen: Screen) => void
-}
-
-interface ExtractedFields {
-  ordemProducao: string | null
-  linhaProducao: string | null
-  produto: string | null
-  setor: string | null
 }
 
 export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
@@ -29,7 +23,9 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
   const [setor, setSetor] = useState("")
   const [inputMode, setInputMode] = useState<"lista" | "texto">("lista")
   const [isExtracting, setIsExtracting] = useState(false)
-  const [extractionMessage, setExtractionMessage] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const { notification, showSuccess, showError, showWarning, hideNotification } = useNotification()
 
   const {
     isListening,
@@ -66,18 +62,16 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (!files) return
-    alert(`${files.length} arquivo(s) selecionado(s)`)
+    showSuccess("Arquivos selecionados", `${files.length} arquivo(s) adicionado(s)`)
   }
 
   const extractFieldsFromText = async (text: string) => {
     if (!text || text.trim().length < 10) {
-      setExtractionMessage("Texto muito curto para análise")
-      setTimeout(() => setExtractionMessage(null), 3000)
+      showWarning("Texto muito curto", "Digite mais detalhes para análise da IA")
       return
     }
 
     setIsExtracting(true)
-    setExtractionMessage(null)
 
     try {
       const response = await fetch("/api/extract-fields", {
@@ -129,16 +123,13 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
       }
 
       if (fieldsFound > 0) {
-        setExtractionMessage(`Preenchido: ${fieldsUpdated.join(", ")}`)
+        showSuccess("Campos preenchidos pela IA", `${fieldsUpdated.join(", ")} identificados automaticamente`)
       } else {
-        setExtractionMessage("Nenhum campo identificado no texto")
+        showWarning("Nenhum campo identificado", "Tente descrever com mais detalhes (OP, linha, produto, setor)")
       }
-
-      setTimeout(() => setExtractionMessage(null), 4000)
     } catch (err) {
       console.error("[v0] Erro na extração:", err)
-      setExtractionMessage(err instanceof Error ? err.message : "Erro ao extrair campos")
-      setTimeout(() => setExtractionMessage(null), 5000)
+      showError("Erro ao extrair campos", err instanceof Error ? err.message : "Tente novamente")
     } finally {
       setIsExtracting(false)
     }
@@ -153,20 +144,61 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
     }
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!relatoTecnico.trim()) {
-      alert("Por favor, descreva o problema no Relato Técnico")
+      showError("Campo obrigatório", "Por favor, descreva o problema no Relato Técnico")
       return
     }
 
-    alert("SAE aberta com sucesso! Os campos não preenchidos podem ser completados pelo Gestor.")
-    onNavigate("operator-menu")
+    setIsSubmitting(true)
+
+    try {
+      const response = await fetch("/api/saes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          relato_tecnico: relatoTecnico,
+          ordem_producao: ordemProducao || null,
+          linha_producao: linhaProducao || null,
+          produto: produto || null,
+          setor_id: setor || null,
+          status: "aberta",
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error("Erro ao criar SAE")
+      }
+
+      const data = await response.json()
+
+      showSuccess("SAE criada com sucesso!", `Código: ${data.codigo}. Os campos podem ser completados pelo Gestor.`)
+
+      // Aguardar 2s para o usuário ver a notificação antes de navegar
+      setTimeout(() => {
+        onNavigate("operator-menu")
+      }, 2000)
+    } catch (err) {
+      console.error("[v0] Erro ao criar SAE:", err)
+      showError("Erro ao criar SAE", "Tente novamente ou contate o suporte")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const displayText = relatoTecnico + (interimTranscript ? " " + interimTranscript : "")
 
   return (
     <div className="min-h-screen px-4 py-6">
+      {notification && (
+        <NotificationToast
+          type={notification.type}
+          title={notification.title}
+          message={notification.message}
+          onClose={hideNotification}
+        />
+      )}
+
       {/* Header */}
       <div className="mb-6 flex items-center gap-4">
         <button
@@ -265,13 +297,6 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
             <p className="mt-2 text-center text-xs text-amber-400">
               Seu navegador não suporta reconhecimento de voz. Use Chrome ou Edge.
             </p>
-          )}
-
-          {extractionMessage && (
-            <div className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-[#8b5cf6]/10 py-2 text-xs text-[#a78bfa]">
-              <Sparkles className="h-3 w-3" />
-              {extractionMessage}
-            </div>
           )}
 
           <p className="mt-2 text-center text-xs text-[#64748b]">
@@ -416,14 +441,21 @@ export function OpenSaeForm({ onNavigate }: OpenSaeFormProps) {
         {/* Submit Button */}
         <button
           onClick={handleSubmit}
-          disabled={isExtracting || !relatoTecnico.trim()}
+          disabled={isSubmitting || !relatoTecnico.trim()}
           className={`w-full rounded-2xl py-4 text-base font-semibold text-white transition-colors ${
-            isExtracting || !relatoTecnico.trim()
+            isSubmitting || !relatoTecnico.trim()
               ? "cursor-not-allowed bg-gray-500/50"
               : "bg-[#2563eb] hover:bg-[#1d4ed8]"
           }`}
         >
-          ABRIR SAE
+          {isSubmitting ? (
+            <span className="flex items-center justify-center gap-2">
+              <Loader2 className="h-5 w-5 animate-spin" />
+              Salvando...
+            </span>
+          ) : (
+            "ABRIR SAE"
+          )}
         </button>
 
         <p className="text-center text-xs text-[#64748b]">
