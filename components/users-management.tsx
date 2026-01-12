@@ -27,8 +27,17 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [showModal, setShowModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [editingUser, setEditingUser] = useState<User | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [newUser, setNewUser] = useState({
+    email: "",
+    password: "",
+    first_name: "",
+    last_name: "",
+    role: "operador" as UserRole,
+  })
+  const [editUserData, setEditUserData] = useState({
     email: "",
     password: "",
     first_name: "",
@@ -112,6 +121,52 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
       fetchUsers()
     } catch (error: any) {
       showError(error.message || "Erro ao excluir usuário")
+    }
+  }
+
+  const handleEditUser = (user: User) => {
+    setEditingUser(user)
+    setEditUserData({
+      email: user.email,
+      password: "",
+      first_name: user.first_name || "",
+      last_name: user.last_name || "",
+      role: user.role,
+    })
+    setShowEditModal(true)
+  }
+
+  const handleUpdateUser = async () => {
+    if (!editingUser || !editUserData.email || !editUserData.first_name) {
+      showError("Preencha os campos obrigatórios")
+      return
+    }
+
+    setSaving(true)
+
+    try {
+      const response = await fetch(`/api/users/${editingUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editUserData),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || "Erro ao atualizar usuário")
+      }
+
+      showSuccess("Usuário atualizado com sucesso!")
+      setShowEditModal(false)
+      setEditingUser(null)
+      setEditUserData({ email: "", password: "", first_name: "", last_name: "", role: "operador" })
+      fetchUsers()
+    } catch (error: any) {
+      console.error("[v0] Erro ao atualizar usuário:", error)
+      showError(error.message || "Erro ao atualizar usuário")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -276,13 +331,35 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
                   {getRoleLabel(user.role)}
                 </span>
                 {user.id !== profile?.id && (
-                  <button
-                    onClick={() => handleDeleteUser(user.id)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20"
-                    title="Excluir usuário"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <>
+                    <button
+                      onClick={() => handleEditUser(user)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 transition-colors hover:bg-blue-500/20"
+                      title="Editar usuário"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+                        <path d="m15 5 4 4" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteUser(user.id)}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-500/10 text-red-400 transition-colors hover:bg-red-500/20"
+                      title="Excluir usuário"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -392,6 +469,133 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
                 className="flex-1 rounded-xl bg-[#2563eb] py-3 font-medium text-white transition-colors hover:bg-[#1d4ed8] disabled:opacity-50"
               >
                 {saving ? "Salvando..." : "Cadastrar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal - Editar Usuário */}
+      {showEditModal && editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0d2847] p-6">
+            <h3 className="mb-6 text-xl font-bold text-white flex items-center gap-2">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="text-[#60a5fa]"
+              >
+                <path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+                <path d="m15 5 4 4" />
+              </svg>
+              Editar Usuário
+            </h3>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-2 block text-sm text-[#94a3b8]">Nome *</label>
+                  <input
+                    type="text"
+                    value={editUserData.first_name}
+                    onChange={(e) => setEditUserData({ ...editUserData, first_name: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-[#64748b] focus:border-blue-500 focus:outline-none"
+                    placeholder="Nome"
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm text-[#94a3b8]">Sobrenome</label>
+                  <input
+                    type="text"
+                    value={editUserData.last_name}
+                    onChange={(e) => setEditUserData({ ...editUserData, last_name: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-[#64748b] focus:border-blue-500 focus:outline-none"
+                    placeholder="Sobrenome"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-[#94a3b8]">Email *</label>
+                <input
+                  type="email"
+                  value={editUserData.email}
+                  onChange={(e) => setEditUserData({ ...editUserData, email: e.target.value })}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-[#64748b] focus:border-blue-500 focus:outline-none"
+                  placeholder="email@exemplo.com"
+                />
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-[#94a3b8]">
+                  Nova Senha <span className="text-xs text-[#64748b]">(deixe em branco para manter)</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={editUserData.password}
+                    onChange={(e) => setEditUserData({ ...editUserData, password: e.target.value })}
+                    className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 pr-12 text-white placeholder-[#64748b] focus:border-blue-500 focus:outline-none"
+                    placeholder="Nova senha (opcional)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-2 block text-sm text-[#94a3b8]">Nível de Acesso *</label>
+                <select
+                  value={editUserData.role}
+                  onChange={(e) => setEditUserData({ ...editUserData, role: e.target.value as UserRole })}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="operador" className="bg-[#0d2847]">
+                    Operador
+                  </option>
+                  <option value="supervisor" className="bg-[#0d2847]">
+                    Supervisor
+                  </option>
+                  <option value="gestor" className="bg-[#0d2847]">
+                    Gestor
+                  </option>
+                  {profile?.role === "administrador" && (
+                    <option value="administrador" className="bg-[#0d2847]">
+                      Administrador
+                    </option>
+                  )}
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => {
+                  setShowEditModal(false)
+                  setEditingUser(null)
+                }}
+                className="flex-1 rounded-xl border border-white/10 bg-white/5 py-3 text-white transition-colors hover:bg-white/10"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleUpdateUser}
+                disabled={saving}
+                className="flex-1 rounded-xl bg-[#2563eb] py-3 font-medium text-white transition-colors hover:bg-[#1d4ed8] disabled:opacity-50"
+              >
+                {saving ? "Salvando..." : "Salvar"}
               </button>
             </div>
           </div>
