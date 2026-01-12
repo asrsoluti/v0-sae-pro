@@ -66,7 +66,9 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
       return
     }
 
+    console.log("[v0] Iniciando criação de usuário:", { email: newUser.email, role: newUser.role })
     setSaving(true)
+
     try {
       const response = await fetch("/api/users", {
         method: "POST",
@@ -74,7 +76,10 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
         body: JSON.stringify(newUser),
       })
 
+      console.log("[v0] Status da resposta:", response.status)
+
       const data = await response.json()
+      console.log("[v0] Dados da resposta:", data)
 
       if (!response.ok) {
         throw new Error(data.error || "Erro ao criar usuário")
@@ -85,6 +90,7 @@ export function UsersManagement({ onNavigate }: UsersManagementProps) {
       setNewUser({ email: "", password: "", first_name: "", last_name: "", role: "operador" })
       fetchUsers()
     } catch (error: any) {
+      console.error("[v0] Erro ao criar usuário:", error)
       showError(error.message || "Erro ao criar usuário")
     } finally {
       setSaving(false)

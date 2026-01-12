@@ -38,21 +38,31 @@ export async function POST(request: Request) {
     const supabase = createAdminClient()
 
     const body = await request.json()
+    console.log("[v0] Dados recebidos para criar usuário:", { ...body, password: "***" })
+
     const { email, password, first_name, last_name, role } = body
 
     if (!email || !password || !first_name) {
+      console.log("[v0] Validação falhou - campos obrigatórios faltando")
       return NextResponse.json({ error: "Email, senha e nome são obrigatórios" }, { status: 400 })
     }
 
     if (password.length < 6) {
+      console.log("[v0] Validação falhou - senha muito curta")
       return NextResponse.json({ error: "A senha deve ter no mínimo 6 caracteres" }, { status: 400 })
     }
 
-    // Criar usuário via Auth Admin API
+    console.log("[v0] Criando usuário no Supabase Auth...")
+
     const { data: authData, error: authError } = await supabase.auth.admin.createUser({
       email,
       password,
-      email_confirm: true, // Auto-confirma o email
+      email_confirm: true,
+      user_metadata: {
+        first_name,
+        last_name: last_name || "",
+        role: role || "operador",
+      },
     })
 
     if (authError) {
@@ -63,20 +73,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: authError.message }, { status: 500 })
     }
 
-    // Atualizar perfil com nome e role
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .update({
+    console.log("[v0] Usuário criado no Auth, ID:", authData.user.id)
+    console.log("[v0] Garantindo que perfil existe...")
+
+    const { error: profileError } = await supabase.from("profiles").upsert(
+      {
+        id: authData.user.id,
         first_name,
         last_name: last_name || null,
         role: role || "operador",
-      })
-      .eq("id", authData.user.id)
+      },
+      {
+        onConflict: "id",
+      },
+    )
 
     if (profileError) {
-      console.error("[v0] Erro ao atualizar perfil:", profileError)
-      // Mesmo com erro no perfil, o usuário foi criado
+      console.error("[v0] Erro ao criar/atualizar perfil:", profileError)
+      await supabase.auth.admin.deleteUser(authData.user.id)
+      return NextResponse.json({ error: `Erro ao criar perfil: ${profileError.message}` }, { status: 500 })
     }
+
+    console.log("[v0] Perfil criado/atualizado com sucesso!")
 
     return NextResponse.json({
       success: true,
