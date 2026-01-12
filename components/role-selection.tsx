@@ -3,6 +3,7 @@
 import type { Screen } from "@/app/page"
 import { Users, ShieldCheck, Grid3X3, LogOut, Lock } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
+import { ClearCacheButton } from "./clear-cache-button"
 
 interface RoleSelectionProps {
   onNavigate: (screen: Screen) => void
@@ -33,6 +34,8 @@ export function RoleSelection({ onNavigate }: RoleSelectionProps) {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
+      <ClearCacheButton />
+
       {/* Logo */}
       <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-[#2563eb] shadow-lg shadow-blue-500/20">
         <Grid3X3 className="h-10 w-10 text-white" />

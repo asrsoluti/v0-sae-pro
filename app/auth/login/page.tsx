@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
+import { ClearCacheButton } from "@/components/clear-cache-button"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -215,6 +216,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#0a1628] via-[#0d2847] to-[#0a1628] flex items-center justify-center p-4">
       <NotificationToast />
+      <ClearCacheButton />
 
       <div className="w-full max-w-md">
         {/* Logo */}
