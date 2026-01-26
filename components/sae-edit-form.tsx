@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import type { Screen } from "@/app/page"
 import { ArrowLeft, Save, Loader2 } from "lucide-react"
 import { useNotification } from "@/hooks/use-notification"
+import { NotificationToast } from "@/components/notification-toast"
 import { useAuth } from "@/hooks/use-auth"
 
 interface SaeEditFormProps {
@@ -22,7 +23,7 @@ export function SaeEditForm({ saeId, onNavigate }: SaeEditFormProps) {
   const [status, setStatus] = useState<"aberto" | "em_tratativa" | "concluido">("aberto")
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const { notification, showSuccess, showError, hideNotification, NotificationToast } = useNotification()
+  const { notification, showSuccess, showError, hideNotification } = useNotification()
 
   useEffect(() => {
     const fetchSae = async () => {

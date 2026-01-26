@@ -102,7 +102,7 @@ export default function Home() {
       case "open-sae":
         return <OpenSaeForm onNavigate={(screen) => handleNavigate(screen)} />
       case "consult-sae":
-        return <ConsultSae onNavigate={(screen) => handleNavigate(screen)} />
+        return <ConsultSae onNavigate={handleNavigate} />
       case "manager-dashboard":
         return <ManagerDashboard onNavigate={(screen) => handleNavigate(screen)} />
       case "manage-saes":
@@ -116,7 +116,7 @@ export default function Home() {
       case "analytics":
         return <AnalyticsDashboard onNavigate={(screen) => handleNavigate(screen)} />
       case "sae-detail":
-        return <SaeDetail onNavigate={(screen) => handleNavigate(screen)} />
+        return <SaeDetail saeId={appState.saeId} onNavigate={handleNavigate} />
       case "users":
         return <UsersManagement onNavigate={(screen) => handleNavigate(screen)} />
       case "edit-sae":

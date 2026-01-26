@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import type { Screen } from "@/app/page"
-import { ArrowLeft, Download, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { ArrowLeft, Download, TrendingUp, TrendingDown, Minus, Loader2 } from "lucide-react"
 import {
   BarChart,
   Bar,
@@ -23,62 +23,126 @@ interface AnalyticsDashboardProps {
   onNavigate: (screen: Screen) => void
 }
 
-const saesPorMes = [
-  { mes: "Jul", abertas: 12, fechadas: 10 },
-  { mes: "Ago", abertas: 19, fechadas: 15 },
-  { mes: "Set", abertas: 15, fechadas: 18 },
-  { mes: "Out", abertas: 22, fechadas: 20 },
-  { mes: "Nov", abertas: 18, fechadas: 16 },
-  { mes: "Dez", abertas: 25, fechadas: 22 },
-  { mes: "Jan", abertas: 8, fechadas: 5 },
-]
+interface SAE {
+  id: string
+  status: string
+  setor?: string
+  linha_producao?: string
+  created_at: string
+  updated_at?: string
+}
 
-const saesPorSetor = [
-  { name: "Montagem", value: 35, color: "#2563eb" },
-  { name: "Qualidade", value: 25, color: "#22c55e" },
-  { name: "Engenharia", value: 20, color: "#f59e0b" },
-  { name: "Produção", value: 15, color: "#ef4444" },
-  { name: "Outros", value: 5, color: "#8b5cf6" },
-]
-
-const tempoMedioResolucao = [
-  { mes: "Jul", dias: 5.2 },
-  { mes: "Ago", dias: 4.8 },
-  { mes: "Set", dias: 4.5 },
-  { mes: "Out", dias: 4.2 },
-  { mes: "Nov", dias: 3.9 },
-  { mes: "Dez", dias: 3.5 },
-  { mes: "Jan", dias: 3.2 },
-]
-
-const eficienciaPorLinha = [
-  { linha: "Linha A", eficiencia: 92 },
-  { linha: "Linha B", eficiencia: 88 },
-  { linha: "Linha C", eficiencia: 95 },
-  { linha: "Linha D", eficiencia: 78 },
-  { linha: "Linha E", eficiencia: 85 },
-]
-
-const topProblemas = [
-  { problema: "Ruído anormal", quantidade: 15, tendencia: "up" },
-  { problema: "Vazamento", quantidade: 12, tendencia: "down" },
-  { problema: "Desalinhamento", quantidade: 10, tendencia: "stable" },
-  { problema: "Vibração excessiva", quantidade: 8, tendencia: "up" },
-  { problema: "Aquecimento", quantidade: 6, tendencia: "down" },
-]
+const COLORS = ["#2563eb", "#22c55e", "#f59e0b", "#ef4444", "#8b5cf6"]
 
 export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
-  const [periodo, setPeriodo] = useState("7d")
+  const [periodo, setPeriodo] = useState("30d")
+  const [loading, setLoading] = useState(true)
+  const [saes, setSaes] = useState<SAE[]>([])
+  const [stats, setStats] = useState({
+    total: 0,
+    abertos: 0,
+    emTratativa: 0,
+    concluidos: 0,
+    taxaResolucao: 0,
+  })
 
-  const getTendenciaIcon = (tendencia: string) => {
-    switch (tendencia) {
-      case "up":
-        return <TrendingUp className="h-4 w-4 text-red-400" />
-      case "down":
-        return <TrendingDown className="h-4 w-4 text-green-400" />
-      default:
-        return <Minus className="h-4 w-4 text-yellow-400" />
+  useEffect(() => {
+    fetchData()
+  }, [periodo])
+
+  const fetchData = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch("/api/saes")
+      if (response.ok) {
+        const data = await response.json()
+        setSaes(data)
+        calculateStats(data)
+      }
+    } catch (error) {
+      console.error("[v0] Erro ao buscar dados:", error)
+    } finally {
+      setLoading(false)
     }
+  }
+
+  const calculateStats = (data: SAE[]) => {
+    const total = data.length
+    const abertos = data.filter((s) => s.status === "aberto").length
+    const emTratativa = data.filter((s) => s.status === "em_tratativa").length
+    const concluidos = data.filter((s) => s.status === "concluido").length
+    const taxaResolucao = total > 0 ? Math.round((concluidos / total) * 100 * 10) / 10 : 0
+
+    setStats({ total, abertos, emTratativa, concluidos, taxaResolucao })
+  }
+
+  // Agrupar SAEs por mes
+  const getSaesPorMes = () => {
+    const meses: { [key: string]: { mes: string; abertas: number; fechadas: number } } = {}
+    const monthNames = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
+
+    saes.forEach((sae) => {
+      const date = new Date(sae.created_at)
+      const key = `${date.getFullYear()}-${date.getMonth()}`
+      const mesName = monthNames[date.getMonth()]
+
+      if (!meses[key]) {
+        meses[key] = { mes: mesName, abertas: 0, fechadas: 0 }
+      }
+      meses[key].abertas++
+      if (sae.status === "concluido") {
+        meses[key].fechadas++
+      }
+    })
+
+    return Object.values(meses).slice(-6)
+  }
+
+  // Agrupar SAEs por setor
+  const getSaesPorSetor = () => {
+    const setores: { [key: string]: number } = {}
+
+    saes.forEach((sae) => {
+      const setor = sae.setor || "Não especificado"
+      setores[setor] = (setores[setor] || 0) + 1
+    })
+
+    return Object.entries(setores)
+      .map(([name, value], index) => ({
+        name,
+        value,
+        color: COLORS[index % COLORS.length],
+      }))
+      .slice(0, 5)
+  }
+
+  // Agrupar SAEs por linha
+  const getSaesPorLinha = () => {
+    const linhas: { [key: string]: number } = {}
+
+    saes.forEach((sae) => {
+      const linha = sae.linha_producao || "Não especificada"
+      linhas[linha] = (linhas[linha] || 0) + 1
+    })
+
+    return Object.entries(linhas)
+      .map(([linha, total]) => ({
+        linha,
+        total,
+      }))
+      .slice(0, 5)
+  }
+
+  const saesPorMes = getSaesPorMes()
+  const saesPorSetor = getSaesPorSetor()
+  const saesPorLinha = getSaesPorLinha()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-[#2563eb]" />
+      </div>
+    )
   }
 
   return (
@@ -93,7 +157,7 @@ export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold text-white">Dashboard de Análises</h1>
+            <h1 className="text-xl font-bold text-white">Dashboard de Analises</h1>
             <p className="text-xs text-[#94a3b8]">Indicadores de desempenho em tempo real</p>
           </div>
         </div>
@@ -104,16 +168,16 @@ export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
             className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white focus:border-[#2563eb] focus:outline-none"
           >
             <option value="7d" className="bg-[#0d2847]">
-              Últimos 7 dias
+              Ultimos 7 dias
             </option>
             <option value="30d" className="bg-[#0d2847]">
-              Últimos 30 dias
+              Ultimos 30 dias
             </option>
             <option value="90d" className="bg-[#0d2847]">
-              Últimos 90 dias
+              Ultimos 90 dias
             </option>
             <option value="1y" className="bg-[#0d2847]">
-              Último ano
+              Ultimo ano
             </option>
           </select>
           <button className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-[#94a3b8] transition-colors hover:bg-white/10">
@@ -126,69 +190,113 @@ export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
           <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Total SAEs</p>
-          <p className="text-2xl font-bold text-white">127</p>
+          <p className="text-2xl font-bold text-white">{stats.total}</p>
+          <p className="text-xs text-[#64748b]">Registros no sistema</p>
+        </div>
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Taxa Resolucao</p>
+          <p className="text-2xl font-bold text-white">{stats.taxaResolucao}%</p>
           <p className="flex items-center gap-1 text-xs text-green-400">
-            <TrendingUp className="h-3 w-3" /> +8% vs mês anterior
+            <TrendingUp className="h-3 w-3" /> SAEs concluidas
           </p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Taxa Resolução</p>
-          <p className="text-2xl font-bold text-white">94.2%</p>
-          <p className="flex items-center gap-1 text-xs text-green-400">
-            <TrendingUp className="h-3 w-3" /> +2.5%
-          </p>
+          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Em Tratativa</p>
+          <p className="text-2xl font-bold text-yellow-400">{stats.emTratativa}</p>
+          <p className="text-xs text-[#64748b]">Em andamento</p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Tempo Médio</p>
-          <p className="text-2xl font-bold text-white">3.2 dias</p>
-          <p className="flex items-center gap-1 text-xs text-green-400">
-            <TrendingDown className="h-3 w-3" /> -0.3 dias
-          </p>
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Pendentes</p>
-          <p className="text-2xl font-bold text-white">8</p>
-          <p className="flex items-center gap-1 text-xs text-yellow-400">
-            <Minus className="h-3 w-3" /> Estável
-          </p>
+          <p className="text-xs uppercase tracking-wider text-[#94a3b8]">Abertos</p>
+          <p className="text-2xl font-bold text-red-400">{stats.abertos}</p>
+          <p className="text-xs text-[#64748b]">Aguardando tratativa</p>
         </div>
       </div>
 
       {/* Charts Grid */}
       <div className="mb-6 grid gap-4 md:grid-cols-2">
-        {/* SAEs por Mês */}
+        {/* SAEs por Mes */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
           <h3 className="mb-4 text-sm font-semibold text-white">SAEs Abertas vs Fechadas</h3>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={saesPorMes}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e3a5f" />
-                <XAxis dataKey="mes" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0d2847",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "12px",
-                    color: "#fff",
-                  }}
-                />
-                <Legend />
-                <Bar dataKey="abertas" name="Abertas" fill="#ef4444" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="fechadas" name="Fechadas" fill="#22c55e" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {saesPorMes.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={saesPorMes}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e3a5f" />
+                  <XAxis dataKey="mes" stroke="#64748b" fontSize={12} />
+                  <YAxis stroke="#64748b" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#0d2847",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "12px",
+                      color: "#fff",
+                    }}
+                  />
+                  <Legend />
+                  <Bar dataKey="abertas" name="Abertas" fill="#ef4444" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="fechadas" name="Fechadas" fill="#22c55e" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-[#64748b]">
+                Sem dados disponiveis
+              </div>
+            )}
           </div>
         </div>
 
         {/* SAEs por Setor */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <h3 className="mb-4 text-sm font-semibold text-white">Distribuição por Setor</h3>
+          <h3 className="mb-4 text-sm font-semibold text-white">Distribuicao por Setor</h3>
+          <div className="h-64">
+            {saesPorSetor.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={saesPorSetor}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={5}
+                    dataKey="value"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    labelLine={false}
+                  >
+                    {saesPorSetor.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#0d2847",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "12px",
+                      color: "#fff",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-[#64748b]">
+                Sem dados disponiveis
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Status Overview */}
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
+          <h3 className="mb-4 text-sm font-semibold text-white">Distribuicao por Status</h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={saesPorSetor}
+                  data={[
+                    { name: "Abertos", value: stats.abertos, color: "#ef4444" },
+                    { name: "Em Tratativa", value: stats.emTratativa, color: "#f59e0b" },
+                    { name: "Concluidos", value: stats.concluidos, color: "#22c55e" },
+                  ]}
                   cx="50%"
                   cy="50%"
                   innerRadius={60}
@@ -198,9 +306,9 @@ export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
                   label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
                   labelLine={false}
                 >
-                  {saesPorSetor.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
+                  <Cell fill="#ef4444" />
+                  <Cell fill="#f59e0b" />
+                  <Cell fill="#22c55e" />
                 </Pie>
                 <Tooltip
                   contentStyle={{
@@ -215,90 +323,78 @@ export function AnalyticsDashboard({ onNavigate }: AnalyticsDashboardProps) {
           </div>
         </div>
 
-        {/* Tempo Médio de Resolução */}
+        {/* SAEs por Linha */}
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <h3 className="mb-4 text-sm font-semibold text-white">Tempo Médio de Resolução (dias)</h3>
+          <h3 className="mb-4 text-sm font-semibold text-white">SAEs por Linha de Producao</h3>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={tempoMedioResolucao}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e3a5f" />
-                <XAxis dataKey="mes" stroke="#64748b" fontSize={12} />
-                <YAxis stroke="#64748b" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0d2847",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "12px",
-                    color: "#fff",
-                  }}
-                />
-                <Area type="monotone" dataKey="dias" stroke="#60a5fa" fill="url(#colorDias)" strokeWidth={2} />
-                <defs>
-                  <linearGradient id="colorDias" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#60a5fa" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#60a5fa" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Eficiência por Linha */}
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-          <h3 className="mb-4 text-sm font-semibold text-white">Eficiência por Linha (%)</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={eficienciaPorLinha} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e3a5f" />
-                <XAxis type="number" stroke="#64748b" fontSize={12} domain={[0, 100]} />
-                <YAxis dataKey="linha" type="category" stroke="#64748b" fontSize={12} width={70} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0d2847",
-                    border: "1px solid rgba(255,255,255,0.1)",
-                    borderRadius: "12px",
-                    color: "#fff",
-                  }}
-                />
-                <Bar
-                  dataKey="eficiencia"
-                  fill="#22c55e"
-                  radius={[0, 4, 4, 0]}
-                  background={{ fill: "rgba(255,255,255,0.05)" }}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            {saesPorLinha.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={saesPorLinha} layout="vertical">
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1e3a5f" />
+                  <XAxis type="number" stroke="#64748b" fontSize={12} />
+                  <YAxis dataKey="linha" type="category" stroke="#64748b" fontSize={12} width={100} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#0d2847",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "12px",
+                      color: "#fff",
+                    }}
+                  />
+                  <Bar
+                    dataKey="total"
+                    fill="#2563eb"
+                    radius={[0, 4, 4, 0]}
+                    background={{ fill: "rgba(255,255,255,0.05)" }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex h-full items-center justify-center text-[#64748b]">
+                Sem dados disponiveis
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Top Problemas */}
+      {/* Resumo Detalhado */}
       <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-        <h3 className="mb-4 text-sm font-semibold text-white">Top 5 Problemas Recorrentes</h3>
-        <div className="space-y-3">
-          {topProblemas.map((item, index) => (
-            <div key={item.problema} className="flex items-center gap-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-sm font-bold text-[#60a5fa]">
-                {index + 1}
-              </span>
-              <div className="flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-white">{item.problema}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-white">{item.quantidade}</span>
-                    {getTendenciaIcon(item.tendencia)}
-                  </div>
-                </div>
-                <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#2563eb] to-[#60a5fa]"
-                    style={{ width: `${(item.quantidade / 15) * 100}%` }}
-                  />
-                </div>
+        <h3 className="mb-4 text-sm font-semibold text-white">Resumo Detalhado</h3>
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className="rounded-xl bg-white/5 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-500/20">
+                <TrendingUp className="h-5 w-5 text-red-400" />
+              </div>
+              <div>
+                <p className="text-xs text-[#94a3b8]">SAEs Abertas</p>
+                <p className="text-xl font-bold text-white">{stats.abertos}</p>
               </div>
             </div>
-          ))}
+          </div>
+          <div className="rounded-xl bg-white/5 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-yellow-500/20">
+                <Minus className="h-5 w-5 text-yellow-400" />
+              </div>
+              <div>
+                <p className="text-xs text-[#94a3b8]">Em Tratativa</p>
+                <p className="text-xl font-bold text-white">{stats.emTratativa}</p>
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl bg-white/5 p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/20">
+                <TrendingDown className="h-5 w-5 text-green-400" />
+              </div>
+              <div>
+                <p className="text-xs text-[#94a3b8]">Concluidos</p>
+                <p className="text-xl font-bold text-white">{stats.concluidos}</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
