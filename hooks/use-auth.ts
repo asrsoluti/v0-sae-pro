@@ -99,13 +99,28 @@ export function useAuth() {
   }, [supabase])
 
   const signOut = useCallback(async () => {
-    setLoading(true)
-    await supabase.auth.signOut()
-    localStorage.removeItem("sae_last_user")
-    setUser(null)
-    setProfile(null)
-    setLoading(false)
-    router.push("/auth/login")
+    console.log("[v0] SignOut iniciado")
+    try {
+      setLoading(true)
+      console.log("[v0] Fazendo logout do Supabase...")
+      const { error } = await supabase.auth.signOut()
+      if (error) {
+        console.error("[v0] Erro ao fazer logout:", error)
+      } else {
+        console.log("[v0] Logout do Supabase bem-sucedido")
+      }
+      console.log("[v0] Limpando localStorage...")
+      localStorage.removeItem("sae_last_user")
+      console.log("[v0] Limpando estado local...")
+      setUser(null)
+      setProfile(null)
+      setLoading(false)
+      console.log("[v0] Redirecionando para /auth/login...")
+      router.push("/auth/login")
+    } catch (error) {
+      console.error("[v0] Erro no signOut:", error)
+      setLoading(false)
+    }
   }, [supabase, router])
 
   const hasRole = useCallback(
