@@ -11,16 +11,6 @@ interface OperatorMenuProps {
 export function OperatorMenu({ onNavigate }: OperatorMenuProps) {
   const { profile, signOut } = useAuth()
 
-  const handleSignOut = async () => {
-    try {
-      await signOut()
-    } catch (error) {
-      console.error("Erro ao sair:", error)
-      // Força redirecionamento mesmo com erro
-      window.location.href = "/auth/login"
-    }
-  }
-
   return (
     <div className="min-h-screen px-4 py-6">
       {/* Header */}
@@ -46,7 +36,7 @@ export function OperatorMenu({ onNavigate }: OperatorMenuProps) {
         </div>
 
         <button
-          onClick={handleSignOut}
+          onClick={signOut}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-red-500/20"
           title="Sair"
         >
