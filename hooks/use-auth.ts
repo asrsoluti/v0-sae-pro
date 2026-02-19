@@ -1,7 +1,6 @@
 "use client"
 
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
 import { useEffect, useState, useMemo, useCallback } from "react"
 
 export type UserRole = "operador" | "supervisor" | "gestor" | "administrador"
@@ -19,7 +18,6 @@ export function useAuth() {
   const [user, setUser] = useState<any>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
-  const router = useRouter()
 
   const supabase = useMemo(() => createClient(), [])
 
@@ -99,14 +97,19 @@ export function useAuth() {
   }, [supabase])
 
   const signOut = useCallback(async () => {
-    setLoading(true)
-    await supabase.auth.signOut()
-    localStorage.removeItem("sae_last_user")
-    setUser(null)
-    setProfile(null)
-    setLoading(false)
-    router.push("/auth/login")
-  }, [supabase, router])
+    try {
+      setLoading(true)
+      await supabase.auth.signOut()
+      localStorage.removeItem("sae_last_user")
+      setUser(null)
+      setProfile(null)
+    } catch (error) {
+      console.error("Erro ao fazer logout:", error)
+    } finally {
+      // Forçar reload completo para limpar todo o estado da aplicação
+      window.location.href = "/auth/login"
+    }
+  }, [supabase])
 
   const hasRole = useCallback(
     (...roles: UserRole[]) => {

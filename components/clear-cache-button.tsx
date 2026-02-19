@@ -3,11 +3,9 @@
 import { RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
 
 export function ClearCacheButton() {
   const [isClearing, setIsClearing] = useState(false)
-  const router = useRouter()
 
   const clearAllCache = async () => {
     if (!confirm("Isso irá limpar todo o cache e você precisará fazer login novamente. Continuar?")) {
@@ -17,34 +15,61 @@ export function ClearCacheButton() {
     setIsClearing(true)
 
     try {
-      // 1. Fazer logout do Supabase
-      const supabase = createClient()
-      await supabase.auth.signOut()
+      // 1. Fazer logout do Supabase (dentro de try/catch próprio para não bloquear o restante)
+      try {
+        const supabase = createClient()
+        await supabase.auth.signOut()
+      } catch (e) {
+        console.warn("Erro ao fazer signOut do Supabase (continuando limpeza):", e)
+      }
 
       // 2. Limpar localStorage
-      localStorage.clear()
+      try {
+        localStorage.clear()
+      } catch (e) {
+        console.warn("Erro ao limpar localStorage:", e)
+      }
 
       // 3. Limpar sessionStorage
-      sessionStorage.clear()
+      try {
+        sessionStorage.clear()
+      } catch (e) {
+        console.warn("Erro ao limpar sessionStorage:", e)
+      }
 
       // 4. Limpar cache do Service Worker (PWA)
-      if ("serviceWorker" in navigator && "caches" in window) {
-        const cacheNames = await caches.keys()
-        await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)))
+      if ("caches" in window) {
+        try {
+          const cacheNames = await caches.keys()
+          await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)))
+        } catch (e) {
+          console.warn("Erro ao limpar caches:", e)
+        }
       }
 
       // 5. Desregistrar Service Worker
       if ("serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(registrations.map((registration) => registration.unregister()))
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations()
+          await Promise.all(registrations.map((registration) => registration.unregister()))
+        } catch (e) {
+          console.warn("Erro ao desregistrar service workers:", e)
+        }
       }
 
-      // 6. Recarregar a página
-      window.location.href = "/auth/login"
+      // 6. Limpar cookies do Supabase
+      try {
+        document.cookie.split(";").forEach((c) => {
+          document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
+        })
+      } catch (e) {
+        console.warn("Erro ao limpar cookies:", e)
+      }
     } catch (error) {
-      console.error("Erro ao limpar cache:", error)
-      alert("Erro ao limpar cache. Por favor, tente novamente.")
-      setIsClearing(false)
+      console.error("Erro geral ao limpar cache:", error)
+    } finally {
+      // Sempre redirecionar, mesmo se alguma etapa falhar
+      window.location.href = "/auth/login"
     }
   }
 
