@@ -17,30 +17,49 @@ export function ClearCacheButton() {
     setIsClearing(true)
 
     try {
-      // 1. Fazer logout do Supabase
+      // 1. Fazer logout do Supabase primeiro
       const supabase = createClient()
       await supabase.auth.signOut()
 
-      // 2. Limpar localStorage
+      // 2. Aguardar um pouco para garantir que o logout foi processado
+      await new Promise((resolve) => setTimeout(resolve, 300))
+
+      // 3. Limpar localStorage
       localStorage.clear()
 
-      // 3. Limpar sessionStorage
+      // 4. Limpar sessionStorage
       sessionStorage.clear()
 
-      // 4. Limpar cache do Service Worker (PWA)
+      // 5. Limpar cache do Service Worker (PWA)
       if ("serviceWorker" in navigator && "caches" in window) {
-        const cacheNames = await caches.keys()
-        await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)))
+        try {
+          const cacheNames = await caches.keys()
+          await Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)))
+        } catch (cacheError) {
+          console.error("Erro ao limpar caches:", cacheError)
+        }
       }
 
-      // 5. Desregistrar Service Worker
+      // 6. Desregistrar Service Worker
       if ("serviceWorker" in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations()
-        await Promise.all(registrations.map((registration) => registration.unregister()))
+        try {
+          const registrations = await navigator.serviceWorker.getRegistrations()
+          await Promise.all(registrations.map((registration) => registration.unregister()))
+        } catch (swError) {
+          console.error("Erro ao desregistrar service worker:", swError)
+        }
       }
 
-      // 6. Recarregar a página
-      window.location.href = "/auth/login"
+      // 7. Aguardar mais um pouco antes de redirecionar
+      await new Promise((resolve) => setTimeout(resolve, 200))
+
+      // 8. Redirecionar forçando reload completo
+      window.location.replace("/auth/login")
+      
+      // 9. Força um reload completo como fallback
+      setTimeout(() => {
+        window.location.reload()
+      }, 100)
     } catch (error) {
       console.error("Erro ao limpar cache:", error)
       alert("Erro ao limpar cache. Por favor, tente novamente.")
